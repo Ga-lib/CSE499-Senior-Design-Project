@@ -63,33 +63,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }
 
   Future<void> _restoreFromText() async {
-    final controller = TextEditingController();
     final text = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore from text'),
-        content: TextField(
-          key: const Key('restore-text'),
-          controller: controller,
-          maxLines: 8,
-          decoration: const InputDecoration(
-            hintText: 'Paste a backup here',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
+      builder: (context) => const _RestoreTextDialog(),
     );
-    controller.dispose();
     if (text == null || text.trim().isEmpty) return;
     final error = BackupService.restore(text);
     setState(() {});
@@ -229,6 +206,51 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
               color: Colors.blueGrey),
         ],
       ),
+    );
+  }
+}
+
+/// Owns its text controller, so it is only disposed once the dialog has
+/// fully closed.
+class _RestoreTextDialog extends StatefulWidget {
+  const _RestoreTextDialog();
+
+  @override
+  State<_RestoreTextDialog> createState() => _RestoreTextDialogState();
+}
+
+class _RestoreTextDialogState extends State<_RestoreTextDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Restore from text'),
+      content: TextField(
+        key: const Key('restore-text'),
+        controller: _controller,
+        maxLines: 8,
+        decoration: const InputDecoration(
+          hintText: 'Paste a backup here',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Restore'),
+        ),
+      ],
     );
   }
 }
