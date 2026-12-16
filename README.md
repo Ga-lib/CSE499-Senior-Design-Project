@@ -1,4 +1,49 @@
-## Bengali Accent Classification with Flutter Web Integration [Flutter Application]
+# Bengali Accent Detector: Flutter app (CSE499 senior design)
+
+[![Flutter tests](https://github.com/Ga-lib/CSE499-Senior-Design-Project/actions/workflows/flutter.yml/badge.svg)](https://github.com/Ga-lib/CSE499-Senior-Design-Project/actions/workflows/flutter.yml)
+
+The Flutter front end of our senior design project, which identifies a speaker's Bangladeshi district accent from a voice recording. This repository holds the app: accounts, recording, audio history, profile and more than 25 settings screens.
+
+## What works
+
+- **Create account:** the form checks every field (email and phone format, password with letters and numbers, matching passwords, terms), then asks for an email verification code.
+- **Email verification:** 6-digit codes that expire after 5 minutes, allow 5 wrong tries, and can be resent after 30 seconds.
+- **Sign in:** checks the email and password. Unverified accounts are offered "Verify now".
+- **Forgot password:** enter email → enter code → set a new password. The screen gives the same answer whether or not the email is registered, so it does not reveal who has an account.
+- **Backup and restore:**
+  - back up the account details, audio history and backup schedule as JSON
+  - restore the last backup, after a confirmation
+  - copy a backup as text and restore it on another device; broken or foreign backups are rejected
+- **Audio history:** add, select and delete recordings. The list is included in backups.
+
+### Demo mode
+
+The project has no mail server, so verification codes appear on screen in a "Demo mode" message instead of being emailed. Accounts and backups are kept in memory while the app runs.
+
+The **Detect** button on the home screen currently shows a sample result ("Noakhailla"). Connecting it to the trained accent model's API is the next step.
+
+## Run it
+
+```bash
+cd flutter_application_1
+flutter pub get
+flutter run -d chrome      # or an emulator or phone
+flutter test               # 14 unit and widget tests
+```
+
+## Code layout
+
+```
+flutter_application_1/lib/
+  services/auth_service.dart   accounts, sign-in, one-time codes, password reset
+  services/app_data.dart       shared app data and the backup/restore format
+  widgets/demo_code.dart       shows the code in demo mode
+  sign_in_screen.dart, create_account_screen.dart, VerifyOTPScreen.dart,
+  forgot_password_screen.dart, Backup_Restore_Screen.dart, ...
+flutter_application_1/test/    tests for auth, backups and the screens
+```
+
+GitHub Actions runs `flutter analyze` and `flutter test` on every push.
 
 ## 📸 Screenshots
 
@@ -64,3 +109,7 @@
 <img width="493" height="910" alt="image" src="https://github.com/user-attachments/assets/1674d2e5-4199-4245-87a4-844bec9edd01" />
 
 ---
+
+## License
+
+MIT, see [LICENSE](LICENSE).
