@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'services/app_data.dart';
+
 class AudioHistoryScreen extends StatefulWidget {
   final VoidCallback toggleTheme;
 
@@ -11,8 +13,10 @@ class AudioHistoryScreen extends StatefulWidget {
 }
 
 class _AudioHistoryScreenState extends State<AudioHistoryScreen> {
-  List<String> audioHistory = List.generate(10, (index) => 'Audio $index');
-  List<bool> _selected = List.generate(10, (index) => false);
+  // Shared with the backup screen, so backups include the history.
+  List<String> get audioHistory => AppData.audioHistory;
+  late List<bool> _selected =
+      List.generate(AppData.audioHistory.length, (index) => false);
   bool _isSelectionMode = false;
 
   @override

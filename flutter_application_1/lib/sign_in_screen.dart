@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import 'VerifyOTPScreen.dart';
+import 'services/auth_service.dart';
+import 'widgets/demo_code.dart';
 // ignore: unused_import
 import 'profile_drawer.dart'; // Import the profile drawer widget
 
@@ -14,6 +18,44 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _buttonAnimationController;
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  String? _error;
+  bool _needsVerification = false;
+
+  void _signIn() {
+    final error =
+        AuthService.signIn(_emailController.text, _passwordController.text);
+    if (error != null) {
+      setState(() {
+        _error = error;
+        _needsVerification = error.startsWith('Please verify');
+      });
+      return;
+    }
+    setState(() => _error = null);
+    _buttonAnimationController.forward().then((_) {
+      _buttonAnimationController.reverse();
+      Navigator.pushReplacementNamed(context, '/dashboard');
+    });
+  }
+
+  Future<void> _verifyNow() async {
+    final email = _emailController.text.trim();
+    final code = AuthService.requestCode(email, CodePurpose.verifyEmail);
+    showDemoCode(context, email, code);
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => VerifyOTPScreen(email: email)),
+    );
+    if (!mounted || ok != true) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() {
+      _needsVerification = false;
+      _error = null;
+    });
+    _signIn();
+  }
   late Animation<double> _buttonScaleAnimation;
   bool _rememberMe = false;
 
@@ -36,6 +78,8 @@ class _SignInScreenState extends State<SignInScreen>
   @override
   void dispose() {
     _buttonAnimationController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -80,16 +124,44 @@ class _SignInScreenState extends State<SignInScreen>
                 ),
                 const SizedBox(height: 20),
                 _buildTextFieldWithIcon(
+                  key: const Key('signin-email'),
+                  controller: _emailController,
                   icon: Icons.person,
                   labelText: 'Email',
                   keyboardType: TextInputType.emailAddress,
                 ),
                 const SizedBox(height: 16),
                 _buildTextFieldWithIcon(
+                  key: const Key('signin-password'),
+                  controller: _passwordController,
                   icon: Icons.lock,
                   labelText: 'Password',
                   obscureText: true,
                 ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const Key('signin-error'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(_error!,
+                              style: const TextStyle(color: Colors.red)),
+                        ),
+                        if (_needsVerification)
+                          TextButton(
+                            onPressed: _verifyNow,
+                            child: const Text('Verify now'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -134,12 +206,7 @@ class _SignInScreenState extends State<SignInScreen>
                 ScaleTransition(
                   scale: _buttonScaleAnimation,
                   child: ElevatedButton(
-                    onPressed: () {
-                      _buttonAnimationController.forward().then((_) {
-                        _buttonAnimationController.reverse();
-                        Navigator.pushReplacementNamed(context, '/dashboard');
-                      });
-                    },
+                    onPressed: _signIn,
                     style: ElevatedButton.styleFrom(
                       backgroundColor:
                           Color.fromRGBO(32, 121, 222, 1), // RGB color
@@ -247,12 +314,16 @@ class _SignInScreenState extends State<SignInScreen>
   }
 
   Widget _buildTextFieldWithIcon({
+    Key? key,
+    TextEditingController? controller,
     required IconData icon,
     required String labelText,
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
   }) {
     return TextField(
+      key: key,
+      controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
       style: const TextStyle(fontSize: 16, color: Colors.white),

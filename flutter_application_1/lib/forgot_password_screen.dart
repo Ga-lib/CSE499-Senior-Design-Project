@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'services/auth_service.dart';
+import 'widgets/demo_code.dart';
+
 class ForgotPasswordScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -67,6 +70,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
   bool _emailSent = false;
   bool _otpVerified = false;
   bool _isLoading = false; // For showing loading indicator
+  String? _error;
 
   @override
   void dispose() {
@@ -78,15 +82,24 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
   }
 
   void _sendResetEmail() {
-    final String email = _emailController.text.trim();
-    // Simulating a delay to show loading indicator
+    final email = _emailController.text.trim();
+    if (!AuthService.isValidEmail(email)) {
+      setState(() => _error = 'Please enter a valid email address.');
+      return;
+    }
     setState(() {
       _isLoading = true;
+      _error = null;
     });
-    Future.delayed(const Duration(seconds: 2), () {
-      // Replace with actual logic to send password reset email
-      // Example: AuthService.sendPasswordResetEmail(email);
-      print('Sending password reset email to $email');
+    // Short pause so the button shows it is working.
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      // Same message whether or not the account exists, so the screen does
+      // not reveal which emails are registered.
+      if (AuthService.exists(email)) {
+        final code = AuthService.requestCode(email, CodePurpose.resetPassword);
+        showDemoCode(context, email, code);
+      }
       setState(() {
         _emailSent = true;
         _isLoading = false;
@@ -94,34 +107,36 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
     });
   }
 
-  void _verifyOTP() {
-    String otp = _otpController.text.trim();
-    if (otp.isNotEmpty) {
-      // Simulating OTP verification
-      setState(() {
-        _otpVerified = true;
-      });
-    } else {
-      print('Please enter the OTP received on your email');
+  void _resendCode() {
+    final email = _emailController.text.trim();
+    if (AuthService.exists(email)) {
+      final code = AuthService.requestCode(email, CodePurpose.resetPassword);
+      showDemoCode(context, email, code);
     }
+    setState(() => _error = null);
+  }
+
+  void _verifyOTP() {
+    final error = AuthService.verifyCode(
+        _emailController.text, _otpController.text, CodePurpose.resetPassword);
+    setState(() {
+      _error = error;
+      if (error == null) _otpVerified = true;
+    });
   }
 
   void _continueToNewPassword() {
-    String newPassword = _newPasswordController.text.trim();
-    String confirmPassword = _confirmPasswordController.text.trim();
-
-    if (newPassword.isNotEmpty &&
-        confirmPassword.isNotEmpty &&
-        newPassword == confirmPassword) {
-      // TODO: Implement logic to update the password
-      print('Password updated successfully');
-      // Navigate to success screen or appropriate screen
-      Navigator.pop(
-          context); // Pop back to previous screen after updating password
-    } else {
-      // Show error or handle password mismatch scenario
-      print('Passwords do not match');
+    final error = AuthService.resetPassword(_emailController.text,
+        _newPasswordController.text, _confirmPasswordController.text);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
     }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Password changed. Sign in with your new password.')),
+    );
+    Navigator.pop(context);
   }
 
   @override
@@ -130,7 +145,24 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _buildStepIndicator(),
+        if (_emailSent && !_otpVerified)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              'If an account exists for ${_emailController.text.trim()}, '
+              'we sent it a 6-digit code.',
+              textAlign: TextAlign.center,
+            ),
+          ),
         _buildStepContent(),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(_error!,
+                key: const Key('reset-error'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red)),
+          ),
       ],
     );
   }
@@ -193,7 +225,9 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
       children: <Widget>[
         const SizedBox(height: 20),
         TextFormField(
+          key: const Key('reset-email'),
           controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
           decoration: InputDecoration(
             labelText: 'Enter your email',
             border: OutlineInputBorder(),
@@ -228,8 +262,10 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
       children: <Widget>[
         const SizedBox(height: 20),
         TextFormField(
+          key: const Key('reset-otp'),
           controller: _otpController,
           keyboardType: TextInputType.number,
+          maxLength: 6,
           decoration: InputDecoration(
             labelText: 'Enter OTP',
             border: OutlineInputBorder(),
@@ -250,6 +286,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
                 Color.fromRGBO(32, 121, 222, 1), // Match SignInScreen color
           ),
         ),
+        TextButton(onPressed: _resendCode, child: const Text('Resend code')),
       ],
     );
   }
@@ -260,6 +297,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
       children: <Widget>[
         const SizedBox(height: 20),
         TextFormField(
+          key: const Key('reset-new'),
           controller: _newPasswordController,
           obscureText: true,
           decoration: InputDecoration(
@@ -275,6 +313,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
         ),
         const SizedBox(height: 20),
         TextFormField(
+          key: const Key('reset-confirm'),
           controller: _confirmPasswordController,
           obscureText: true,
           decoration: InputDecoration(

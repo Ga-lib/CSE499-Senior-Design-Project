@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'VerifyOTPScreen.dart';
+import 'services/auth_service.dart';
+import 'widgets/demo_code.dart';
+
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({Key? key}) : super(key: key);
 
@@ -9,6 +13,8 @@ class CreateAccountScreen extends StatefulWidget {
 
 class _CreateAccountScreenState extends State<CreateAccountScreen> {
   String _name = '';
+  String _email = '';
+  String? _error;
   String _phoneNumber = '';
   String _city = '';
   String _password = '';
@@ -17,22 +23,45 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   String _location = '';
   bool _agreeToTerms = false;
 
-  void _signUp() {
-    // Implement sign-up logic here
-    if (_name.isNotEmpty &&
-        _phoneNumber.isNotEmpty &&
-        _city.isNotEmpty &&
-        _password.isNotEmpty &&
-        _confirmPassword.isNotEmpty &&
-        _gender.isNotEmpty &&
-        _location.isNotEmpty &&
-        _agreeToTerms) {
-      // Valid form, perform sign-up actions
-      print('Signing up...');
-      // You can navigate to another screen or perform other actions here
+  Future<void> _signUp() async {
+    if (!_agreeToTerms) {
+      setState(() => _error = 'Please agree to the Terms of Use and Privacy Policy.');
+      return;
+    }
+    final error = AuthService.register(
+      name: _name,
+      email: _email,
+      phone: _phoneNumber,
+      city: _city,
+      gender: _gender,
+      location: _location,
+      password: _password,
+      confirmPassword: _confirmPassword,
+    );
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    setState(() => _error = null);
+
+    final code = AuthService.requestCode(_email, CodePurpose.verifyEmail);
+    showDemoCode(context, _email.trim(), code);
+    final verified = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => VerifyOTPScreen(email: _email.trim()),
+      ),
+    );
+    if (!mounted) return;
+    if (verified == true) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email verified. You can sign in now.')),
+      );
+      Navigator.pop(context);
     } else {
-      // Invalid form, show error message or handle accordingly
-      print('Please fill all fields and agree to terms');
+      setState(() => _error =
+          'Your account was created but not verified. Sign in to verify it.');
     }
   }
 
@@ -57,6 +86,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             _buildInputField('Name', Icons.person,
                 onChanged: (value) => _name = value),
             const SizedBox(height: 20),
+            _buildInputField('Email', Icons.email,
+                keyboardType: TextInputType.emailAddress,
+                onChanged: (value) => _email = value),
+            const SizedBox(height: 20),
             _buildInputField('Phone Number', Icons.phone,
                 keyboardType: TextInputType.phone,
                 onChanged: (value) => _phoneNumber = value),
@@ -77,6 +110,18 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 onChanged: (value) => _location = value),
             const SizedBox(height: 20),
             _buildTermsCheckbox(),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('signup-error'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              ),
+            ],
             const SizedBox(height: 40),
             _buildSignUpButton(),
           ],
